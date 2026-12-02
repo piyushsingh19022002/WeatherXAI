@@ -48,14 +48,9 @@ The language model is intended to select tools and phrase or translate returned 
 
 ```text
 WeatherXAI/
-├── backend/
-│   ├── app/
-│   │   ├── api/routes/        # HTTP endpoints and request routing
-│   │   ├── core/              # Configuration, logging, shared application setup
-│   │   ├── schemas/            # Validated API and model response types
-│   │   └── services/           # Forecast, cyclone, language, and alert integrations
-│   └── tests/                  # Backend unit tests
-├── frontend/                  # React client
+├── backend/                    # Main application backend (Node.js + Express + TypeScript; scaffold to be aligned in Phase 01)
+│   └── ...                     # REST API, auth, Open-Meteo, LLM tool orchestration, Bhashini, ML client
+├── frontend/                   # React + TypeScript + Vite client
 │   ├── public/                 # Static assets
 │   └── src/
 │       ├── components/         # Shared interface components
@@ -92,20 +87,30 @@ WeatherXAI/
 	└── integration/              # Cross-service workflow tests
 ```
 
-## Planned Components
+## Approved Architecture & Components
 
-| Component | Initial direction | Responsibility |
+| Component | Approved Technology | Responsibility |
 |---|---|---|
-| Cyclone perception | PyTorch, ResNet-50 | Detect/classify cyclone structure from satellite imagery; expose Grad-CAM evidence |
-| RI risk | XGBoost, SHAP | Estimate 24-hour RI risk from environmental and cyclone-derived features |
+| Frontend | React, TypeScript, Vite, Leaflet (planned) | Map, weather forecasts, cyclone XAI views, and text/voice chat UI |
+| Main Application Backend | Node.js, Express, TypeScript | Public REST API, auth, saved locations, Open-Meteo integration, LLM tool orchestration, Bhashini orchestration, ML client |
+| ML Inference Service | Python, FastAPI, PyTorch (ResNet-50), XGBoost, Grad-CAM, SHAP | Independently deployable internal service for cyclone classification, 24h RI risk, explainability, and uncertainty |
+| Database | PostgreSQL + PostGIS | Geospatial cyclone tracks, coastal proximity queries, user/chat persistence, prediction provenance, JSONB explanations |
 | Weather retrieval | Open-Meteo API and geocoding | Retrieve current and short-term forecast values for a location |
-| Backend | FastAPI, PostgreSQL/PostGIS | Validate requests, orchestrate model/API calls, and return typed results |
-| Conversational interface | LLM function calling | Route user intent to approved tools and phrase grounded results |
-| Language and voice | Bhashini (planned) | Translation, speech recognition, and speech synthesis for Indian languages |
-| Frontend | React, Leaflet or Mapbox | Map, forecast, cyclone explanation, and chat experience |
-| Alerting | Threshold rules; delivery provider TBD | Future alert dispatch after operational validation and authorization |
+| Conversational interface | Interchangeable LLM adapter + function calling | Route user intent to approved tools and phrase grounded results |
+| Language and voice | Bhashini (planned, subject to availability) | Translation, speech recognition, and speech synthesis for Indian languages |
+| Infrastructure | Docker, Docker Compose, GitHub Actions CI (Redis optional) | Containerized local/staging runtime, caching/rate limiting when justified, automated checks |
 
-These are proposed choices, not locked dependencies. Integrations may be replaced without changing the overall architecture.
+> **Apple Silicon Note:** The ML service Python version will be selected in Phase 01 after verifying Apple Silicon (ARM64) compatibility across PyTorch, XGBoost, FastAPI, and SHAP.
+
+## Documentation & Governance
+
+- [AGENTS.md](AGENTS.md) — AI agent rules, service boundaries, coding standards, and safety protocols
+- [STATE.md](STATE.md) — Current project phase, maturity, and active status
+- [ROADMAP.md](ROADMAP.md) — 11-phase implementation plan and task tracker
+- [CHANGELOG.md](CHANGELOG.md) — Versioned change history
+- [ARCHITECTURE.md](docs/architecture/ARCHITECTURE.md) — Detailed system architecture and data/ML/LLM workflows
+- [ADR-001](docs/architecture/decisions/ADR-001-backend-service-boundaries.md) — Backend service boundaries (Express + FastAPI ML service)
+- [ADR-002](docs/architecture/decisions/ADR-002-database-selection.md) — Database selection (PostgreSQL + PostGIS over MongoDB)
 
 ## Tool Contract Sketch
 
@@ -131,4 +136,7 @@ Every response should carry provenance such as source, issue/valid time, units, 
 
 ## Development Status
 
-The repository is currently a structure and documentation baseline. Dependency manifests, API endpoints, model training code, UI implementation, and deployment configuration will be added in follow-up work. Once those exist, their exact setup and test commands will be documented here.
+Phase 01 (Foundation and DevOps) is complete: initial `frontend/` (React + TypeScript + Vite), `backend/` (Express 5 + TypeScript), `ml/` (Python 3.14 + FastAPI), PostgreSQL 16 + PostGIS 3.5 foundation, Docker Compose orchestration, and GitHub Actions CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) are in place.
+
+### Continuous Integration
+GitHub Actions runs on pushes and pull requests to `main` across four jobs (`frontend`, `backend`, `ml`, and `docker`), validating ESLint, TypeScript type-checking, Vitest/Pytest suites, production builds, Docker Compose syntax, and application image builds. Weather data, database persistence, and ML inference remain unimplemented until Phases 02–08.

@@ -1,0 +1,105 @@
+services:
+  frontend:
+    build:
+      context: ../../frontend
+      dockerfile: Dockerfile
+    container_name: weatherxai-frontend
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-5173}:8080"
+    networks:
+      - weatherxai_net
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: ../../backend
+      dockerfile: Dockerfile
+    container_name: weatherxai-backend
+    environment:
+      PORT: "${BACKEND_PORT:-4000}"
+      NODE_ENV: "${NODE_ENV:-development}"
+      CORS_ORIGIN: "${CORS_ORIGIN:-http://localhost:5173}"
+    ports:
+      - "127.0.0.1:${BACKEND_PORT:-4000}:4000"
+    networks:
+      - weatherxai_net
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:' + (process.env.PORT || '4000') + '/api/v1/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+    restart: unless-stopped
+
+  ml:
+    build:
+      context: ../../ml
+      dockerfile: Dockerfile
+    container_name: weatherxai-ml
+    environment:
+      ML_HOST: "0.0.0.0"
+      ML_PORT: "${ML_PORT:-8100}"
+      ML_ENV: "${ML_ENV:-development}"
+    expose:
+      - "8100"
+    networks:
+      - weatherxai_net
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import os, sys, urllib.request; port = os.getenv('ML_PORT', '8100'); sys.exit(0 if urllib.request.urlopen(f'http://127.0.0.1:{port}/internal/v1/health', timeout=3).status == 200 else 1)",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+
+  db:
+    image: postgis/postgis:16-3.5
+    platform: linux/amd64
+    container_name: weatherxai-db
+    environment:
+      POSTGRES_DB: "${POSTGRES_DB:-weatherxai}"
+      POSTGRES_USER: "${POSTGRES_USER:-weatherxai_dev}"
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:-change_me_local_dev_only}"
+    expose:
+      - "5432"
+    volumes:
+      - weatherxai_pgdata:/var/lib/postgresql/data
+      - ../database/migrations/001_enable_postgis.sql:/docker-entrypoint-initdb.d/001_enable_postgis.sql:ro
+    networks:
+      - weatherxai_net
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U $${POSTGRES_USER:-weatherxai_dev} -d $${POSTGRES_DB:-weatherxai}",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    restart: unless-stopped
+
+networks:
+  weatherxai_net:
+    driver: bridge
+
+volumes:
+  weatherxai_pgdata:

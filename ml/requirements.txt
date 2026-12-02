@@ -1,0 +1,7 @@
+# Initial FastAPI ML service dependencies (Phase 01, Task 03)
+# Heavy ML dependencies (torch, xgboost, shap, numpy, pandas) are deferred to Phase 07.
+fastapi>=0.115.0,<1.0.0
+uvicorn>=0.34.0,<1.0.0
+pydantic>=2.10.0,<3.0.0
+pytest>=8.3.0,<10.0.0
+httpx>=0.28.0,<1.0.0
